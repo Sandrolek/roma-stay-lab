@@ -4,30 +4,33 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex,nofollow" />
-    <title>Casa Roma — жильё у Колизея</title>
+    <title>Casa Roma — жильё в Риме</title>
     <link rel="icon" href="arch.svg" />
-    <link rel="stylesheet" href="style.css" />
-    <script src="analytics.js?v=2" defer></script>
-    <script src="app.js" defer></script>
+    <link rel="preload" as="image" href="img/roma.jpg" />
+    <link rel="stylesheet" href="style.css?v=3" />
+    <script defer src="icons.js"></script>
+    <script defer src="catalog.js"></script>
+    <script defer src="analytics.js?v=3"></script>
+    <script defer src="app.js?v=3"></script>
   </head>
   <body>
     <header>
       <div class="wrap bar">
-        <div class="logo">
-          <img src="arch.svg" width="36" height="40" alt="" />Casa Roma
-        </div>
-        <div class="tag">Учебный сервис</div>
+        <button class="logo" data-act="catalog">
+          <img src="arch.svg" width="31" height="35" alt="" />Casa Roma
+        </button>
+        <nav aria-label="Основное меню" id="nav"></nav>
       </div>
     </header>
-    <main id="stage" class="wrap" tabindex="-1">
+    <main id="stage" tabindex="-1">
       <noscript
         >Чтобы подобрать жильё, включите JavaScript в браузере.</noscript
       >
     </main>
     <footer class="wrap">
-      Учебный проект. Варианты жилья и цены вымышлены. Оплаты и настоящего
-      бронирования нет.
+      <span>© Casa Roma</span><button data-act="about">О сервисе</button>
     </footer>
+    <dialog id="modal" aria-labelledby="modalTitle"></dialog>
     <aside id="debug" hidden></aside>
   </body>
 </html>

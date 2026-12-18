@@ -1,11 +1,11 @@
-// Укажите номер счётчика без кавычек. При 0 не отправляется никаких данных.
-const COUNTER_ID = 0;
+// Аналитика только на опубликованном сайте и после согласия участника.
+const COUNTER_ID = location.hostname === "sandrolek.github.io" && location.pathname.startsWith("/roma-stay-lab/") ? 115195044 : 0;
 const params = new URLSearchParams(location.search);
 const debug = params.has("debug") || params.has("_ym_debug");
 const log = [];
 let enabled = false;
 function showLog() {
-  if (!debug) return;
+  if (!params.has("debug")) return;
   const panel = document.getElementById("debug");
   panel.hidden = false;
   panel.textContent =
@@ -29,6 +29,9 @@ function startAnalytics(consent) {
   script.src = "https://mc.yandex.ru/metrika/tag.js?id=" + COUNTER_ID;
   document.head.appendChild(script);
   window.ym(COUNTER_ID, "init", {
+    ssr: true,
+    referrer: document.referrer,
+    url: location.href,
     clickmap: false,
     trackLinks: false,
     webvisor: false,

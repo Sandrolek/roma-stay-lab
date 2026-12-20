@@ -60,14 +60,14 @@
     cancel: false,
     stars: 0,
     beds: 1,
-    landmark: 0,
+    landmark: -1,
     walk: 0,
   });
   const today = new Date().toLocaleDateString("sv-SE");
-  const start = today < "2027-03-01" ? "2027-03-01" : shiftDay(today, 7);
+  const emptyQuery = () => ({ start: "", end: "", area: "", guests: null });
   let state = {
     view: "catalog",
-    q: { start, end: shiftDay(start, 3), area: "", guests: 2 },
+    q: emptyQuery(),
     f: defaults(),
     sort: "default",
     id: 0,
@@ -156,9 +156,19 @@
  <div class="goal"><div class="kicker">Задание</div><h1>Жильё в Риме</h1>${brief}</div>
  <div class="search">
  ${[
-   ["area", "MapPin", "Район", q.area || "Весь Рим"],
-   ["dates", "CalendarDays", "Даты поездки", dates(q)],
-   ["people", "UsersRound", "Гости", guests(q.guests)],
+   ["area", "MapPin", "Район", q.area || "Любой район"],
+   [
+     "dates",
+     "CalendarDays",
+     "Даты поездки",
+     q.start ? dates(q) : "Выберите даты",
+   ],
+   [
+     "people",
+     "UsersRound",
+     "Гости",
+     q.guests ? guests(q.guests) : "Сколько гостей?",
+   ],
  ]
    .map(([key, ic, label, value]) =>
      btn(
@@ -166,7 +176,10 @@
        svg(ic, 23) +
          `<span><small>${label}</small><strong>${value}</strong></span>` +
          svg("ChevronDown", 16),
-       "field",
+       "field" +
+         ({ area: q.area, dates: q.start, people: q.guests }[key]
+           ? ""
+           : " placeholder"),
      ),
    )
    .join("")}
@@ -187,26 +200,36 @@
       Number(f.cancel) +
       Number(!!f.stars) +
       Number(f.beds > 1) +
-      Number(!!f.walk) +
+      Number(f.landmark >= 0) +
       Number(!!(f.min || f.max))
     );
   }
   function filters(f) {
+    const dated = !!state.q.start;
     const group = (title, html) =>
       `<fieldset><legend>${title}</legend>${html}</fieldset>`;
     const box = (key, value, label, on) =>
       `<label class="tick"><input type="checkbox" data-key="${key}" value="${value}" ${checked(on)}>${label}</label>`;
     return `<div class="filterBody">${group(
       "Стоимость, €",
-      `<div class="seg">${[
-        ["total", "За поездку"],
-        ["night", "За ночь"],
-      ]
-        .map(([v, s]) =>
-          btn("unit", s, "", `data-v="${v}" aria-pressed="${f.unit === v}"`),
-        )
-        .join("")}</div>
- <div class="prices">${["min", "max"].map((k, i) => `<label>${i ? "До" : "От"}<input type="number" step="any" min="0" max="1000000" inputmode="numeric" placeholder="${i ? "∞" : "0"}" data-key="${k}" value="${f[k]}"></label>`).join("")}</div><small>С учётом всех сборов</small>`,
+      `${
+        dated
+          ? `<div class="seg">${[
+              ["total", "За поездку"],
+              ["night", "За ночь"],
+            ]
+              .map(([v, s]) =>
+                btn(
+                  "unit",
+                  s,
+                  "",
+                  `data-v="${v}" aria-pressed="${f.unit === v}"`,
+                ),
+              )
+              .join("")}</div>`
+          : "<small>За ночь без сбора за уборку</small>"
+      }
+ <div class="prices">${["min", "max"].map((k, i) => `<label>${i ? "До" : "От"}<input type="number" step="any" min="0" max="1000000" inputmode="numeric" placeholder="${i ? "∞" : "0"}" data-key="${k}" value="${f[k]}"></label>`).join("")}</div><small>${dated ? "С учётом всех сборов" : "Выберите даты для расчёта за поездку"}</small>`,
     )}
  ${group("Тип жилья", types.map((s, i) => box("types", i, s, f.types.includes(i))).join(""))}
  ${group(
@@ -230,8 +253,8 @@
  ${group("Условия тарифа", box("cancel", 1, "Бесплатная отмена", f.cancel))}
  ${group(
    "Пешком до ориентира",
-   `<select data-key="landmark" aria-label="Ориентир">${options(Object.entries(cases), f.landmark)}</select>
- <select aria-label="Время пешком" data-key="walk">${options([[0, "Любое время"], ...[5, 10, 15, 20, 30].map((v) => [v, `До ${v} минут`])], f.walk)}</select>`,
+   `<select data-key="landmark" aria-label="Ориентир">${options([[-1, "Выберите ориентир"], ...Object.entries(cases)], f.landmark)}</select>
+ <select aria-label="Время пешком" data-key="walk" ${f.landmark < 0 ? "disabled" : ""}>${options([[0, "Любое время"], ...[5, 10, 15, 20, 30].map((v) => [v, `До ${v} минут`])], f.walk)}</select>`,
  )}
  ${group(
    "Кровати",
@@ -249,16 +272,18 @@
   }
   function listed(f = state.f) {
     const q = state.q;
-    const cost = (h) => quote(h, q, f.cancel ? "flex" : "base");
-    const amount = (h) =>
-      Math.round(
-        (100 * cost(h).total) / (f.unit === "total" ? 1 : cost(h).nights),
-      ) / 100;
+    const amount = (h) => {
+      if (!q.start) return nightPrice(h, f);
+      const c = quote(h, q, f.cancel ? "flex" : "base");
+      return f.unit === "total"
+        ? c.total
+        : Math.round((100 * c.total) / c.nights) / 100;
+    };
     const result = homes.filter(
       (h) =>
         (state.view !== "favorites" || favs.includes(h.id)) &&
         (!q.area || q.area === h.area) &&
-        h.capacity >= q.guests &&
+        (!q.guests || h.capacity >= q.guests) &&
         (!f.types.length || f.types.includes(types.indexOf(h.type))) &&
         f.features.every((k) => h.features.includes(k)) &&
         h.rating >= f.stars &&
@@ -273,6 +298,7 @@
       rating: (a, b) => b.rating - a.rating,
       close: (a, b) => a.walk[f.landmark] - b.walk[f.landmark],
     };
+    if (state.sort === "close" && f.landmark < 0) return result;
     return sorts[state.sort] ? result.sort(sorts[state.sort]) : result;
   }
   function heart(h) {
@@ -288,17 +314,27 @@
     `<span class="rating">${svg("Star", 15)}${h.rating.toFixed(2).replace(".", ",")}</span>`;
   const facts = (h) =>
     `до ${h.capacity} гостей · ${ru(h.beds, "кровать кровати кроватей")}`;
+  function nightPrice(h, f) {
+    return Math.round(100 * (h.nightly + (f.cancel ? h.extra / 6 : 0))) / 100;
+  }
   function card(h, i) {
     const f = state.f,
-      c = quote(h, state.q, f.cancel ? "flex" : "base");
+      c = state.q.start ? quote(h, state.q, f.cancel ? "flex" : "base") : null;
     return `<article class="card"><button class="open" data-act="open" data-id="${h.id}">
  <span class="pic"><img src="img/${h.id}.jpg" alt="" loading="${i < 6 ? "eager" : "lazy"}"></span>
  <span class="title"><strong>${h.name}</strong>${rating(h)}</span>
  <span>${h.type} · ${h.area}</span><span>${facts(h)}</span>
- ${state.sort === "close" || f.walk ? `<span>${cases[f.landmark]} · ${h.walk[f.landmark]} мин пешком</span>` : ""}
- ${c.until ? `<span class="good">Отмена по ${full(c.until)} включительно</span>` : ""}
+ ${f.landmark >= 0 ? `<span>${cases[f.landmark]} · ${h.walk[f.landmark]} мин пешком</span>` : ""}
+ ${
+   c
+     ? `${c.until ? `<span class="good">Отмена по ${full(c.until)} включительно</span>` : ""}
  <span class="price"><b>${f.unit === "total" ? eur(c.total) : eur(c.total / c.nights)}</b> за ${f.unit === "total" ? nights(c.nights) : "ночь"}</span>
- <span class="night">${f.unit === "total" ? eur(c.total / c.nights) + " за ночь" : eur(c.total) + " за " + nights(c.nights)}</span>
+ <span class="night">${f.unit === "total" ? eur(c.total / c.nights) + " за ночь" : eur(c.total) + " за " + nights(c.nights)}</span>`
+     : `
+ ${f.cancel ? '<span class="good">Бесплатная отмена</span>' : ""}
+ <span class="price"><b>${eur(nightPrice(h, f))}</b> за ночь</span>
+ <span class="night">${h.fee ? "Уборка за весь срок · " + eur(h.fee) : "Без доплаты за уборку"}</span>`
+ }
  </button>${heart(h)}</article>`;
   }
   function applied(f) {
@@ -318,14 +354,18 @@
           .filter(Boolean)
           .join(" ") +
           " € за " +
-          (f.unit === "total" ? "поездку" : "ночь"),
+          (state.q.start && f.unit === "total" ? "поездку" : "ночь"),
         "price",
       );
     f.types.forEach((v, i) => chip(types[v], "types", i));
     f.features.forEach((v, i) => chip(amenities[v][0], "features", i));
     if (f.stars) chip("От " + f.stars + " ★", "stars");
     if (f.cancel) chip("Бесплатная отмена", "cancel");
-    if (f.walk) chip(cases[f.landmark] + " · до " + f.walk + " мин", "walk");
+    if (f.landmark >= 0)
+      chip(
+        cases[f.landmark] + (f.walk ? " · до " + f.walk + " мин" : ""),
+        "landmark",
+      );
     if (f.beds > 1) chip("Кровати · от " + f.beds, "beds");
     return chips.join("");
   }
@@ -335,6 +375,13 @@
   }
   window.addEventListener("scroll", showJump, { passive: true });
   function results() {
+    if (state.f.landmark < 0 && state.sort === "close") state.sort = "default";
+    $("#sort").innerHTML = options(
+      Object.entries(order).filter(
+        ([k]) => k !== "close" || state.f.landmark >= 0,
+      ),
+      state.sort,
+    );
     const list = listed(),
       n = filterCount(state.f);
     $("#jump").textContent = "К результатам · " + list.length;
@@ -355,7 +402,7 @@
       search() +
       `<div class="wrap layout" id="matches"><aside class="filters"><div class="row"><b>${svg("SlidersHorizontal", 18)} Фильтры</b>${btn("reset", "Сбросить", "link")}</div>${filters(state.f)}</aside><button id="jump" data-act="find" class="primary" hidden></button>
  <section class="list"><div class="row tools"><h2 id="count" aria-live="polite"></h2><button id="mobileFilters" data-act="filters"></button>
- <label class="order">${svg("ArrowDownUp", 16)}<select id="sort" aria-label="Сортировка">${options(Object.entries(order), state.sort)}</select>${svg("ChevronDown", 15)}</label></div><div id="applied"></div><div id="grid"></div></section></div>`;
+ <label class="order">${svg("ArrowDownUp", 16)}<select id="sort" aria-label="Сортировка"></select>${svg("ChevronDown", 15)}</label></div><div id="applied"></div><div id="grid"></div></section></div>`;
     results();
   }
   const back = (act, label) => btn(act, svg("ArrowLeft", 17) + label, "back");
@@ -365,8 +412,7 @@
       ? "Бесплатная отмена по " + full(c.until) + " включительно"
       : "Без возврата";
   function detail() {
-    const h = home(state.id),
-      q = state.q;
+    const h = home(state.id);
     stage.innerHTML = `<section class="wrap page">
  ${back("return", state.origin === "favorites" ? "В избранное" : "К результатам поиска")}
  <div class="row"><h1>${h.name}</h1>${heart(h)}</div>
@@ -374,7 +420,24 @@
  <div class="split"><div><img class="mainPhoto" src="img/${h.id}.jpg" alt="Интерьер ${h.name}">
  <p>${h.description}</p><h2>Удобства</h2><div class="features">${h.features.map((k) => `<span>${svg(amenities[k][1])}${amenities[k][0]}</span>`).join("")}</div>
  <h2>Что рядом</h2>${cases.map((label, i) => `<div class="row place"><span>${svg(i === 2 ? "TrainFront" : "Landmark", 18)}${label}</span>${h.walk[i]} мин пешком</div>`).join("")}
- </div><div class="panel"><h2>Тариф за ${nights(daysBetween(q.start, q.end))}</h2><p>${when(q)}</p>
+ </div><div class="panel"></div></div></section>`;
+    panel();
+  }
+  function panel() {
+    const h = home(state.id),
+      q = state.q;
+    const ready = q.start && q.end && q.guests;
+    const fields = `<div class="tripFields">
+      ${btn("dates", svg("CalendarDays", 17) + (q.start ? dates(q) : "Выберите даты"), "tripField")}
+      ${btn("people", svg("UsersRound", 17) + (q.guests ? guests(q.guests) : "Укажите гостей"), "tripField")}
+    </div>`;
+    const el = $(".panel");
+    if (!ready) {
+      el.innerHTML = `<h2>${q.start ? "От " + eur(quote(h, q, "base").total) + " за " + nights(daysBetween(q.start, q.end)) : "От " + eur(h.nightly) + " за ночь"}</h2>
+      <p>${!q.start && !q.guests ? "Укажите даты и число гостей" : q.start ? "Укажите число гостей" : "Выберите даты"}, чтобы увидеть тарифы.</p>${fields}`;
+      return;
+    }
+    el.innerHTML = `<h2>Тариф за ${nights(daysBetween(q.start, q.end))}</h2>${fields}
  ${(h.extra ? ["base", "flex"] : ["base"])
    .map((rate) => {
      const c = quote(h, q, rate);
@@ -382,7 +445,7 @@
    })
    .join("")}
  <div id="breakdown"></div><div role="alert" id="warning"></div>
- ${btn("checkout", "К оформлению " + svg("ArrowRight"), "primary wide")}</div></div></section>`;
+ ${btn("checkout", "К оформлению " + svg("ArrowRight"), "primary wide")}`;
     breakdown();
   }
   function bill(h, q, rate) {
@@ -475,14 +538,22 @@
    .split(" ")
    .map((d) => `<small>${d}</small>`)
    .join("")}${"<i></i>".repeat(offset)}${days.join("")}</div>
- <div class="row bottom"><span aria-live="polite">${cal.end ? dates(cal) : "Заезд " + fmt(cal.start) + " · Выберите выезд"}</span>${btn("saveDates", "Готово", "primary", cal.end ? "" : "disabled")}</div>`,
+ <div class="row bottom"><span aria-live="polite">${!cal.start ? "Выберите заезд" : cal.end ? dates(cal) : "Заезд " + fmt(cal.start) + " · Выберите выезд"}</span>${btn("saveDates", "Готово", "primary", cal.end ? "" : "disabled")}</div>${state.q.start ? btn("clearDates", "Сбросить даты", "link") : ""}`,
     );
   }
   function updateSearch(q) {
     modal.close();
+    const f = state.f;
+    if (q.start && !state.q.start) f.unit = f.min || f.max ? "night" : "total";
+    if (q.start === "" && f.unit === "total") {
+      f.min = "";
+      f.max = "";
+    }
     state.q = { ...state.q, ...q };
-    if (state.view !== "catalog" && state.view !== "favorites") return;
-    catalog();
+    if (state.view === "detail") {
+      state.rate = "";
+      panel();
+    } else catalog();
     remember();
     track("filter_apply");
   }
@@ -503,6 +574,12 @@
     } else if (k === "min" || k === "max") {
       f[k] = el.value ? String(Math.max(0, Math.min(1e6, +el.value))) : "";
     } else f[k] = el.type === "checkbox" ? el.checked : +el.value;
+    if (k === "landmark") {
+      if (f.landmark < 0) f.walk = 0;
+      const walk = el.closest("fieldset").querySelector('[data-key="walk"]');
+      walk.disabled = f.landmark < 0;
+      walk.value = f.walk;
+    }
     updateFilters();
   }
   document.addEventListener("input", (e) => {
@@ -584,15 +661,18 @@
       case "people":
         show(
           "Количество гостей",
-          `<div class="guests">${[1, 2, 3, 4, 5, 6].map((n) => btn("number", n, "", `aria-pressed="${n === state.q.guests}" data-v="${n}"`)).join("")}</div>`,
+          `${state.view === "detail" ? `<p>Здесь могут остановиться до ${home(state.id).capacity} гостей.</p>` : ""}<div class="guests">${[1, 2, 3, 4, 5, 6].map((n) => btn("number", n, "", `aria-pressed="${n === state.q.guests}" data-v="${n}" ${state.view === "detail" && n > home(state.id).capacity ? "disabled" : ""}`)).join("")}</div>${state.q.guests ? btn("clearGuests", "Сбросить число гостей", "link") : ""}`,
         );
+        break;
+      case "clearGuests":
+        updateSearch({ guests: null });
         break;
       case "number":
         updateSearch({ guests: +v });
         break;
       case "dates":
         cal = { ...state.q };
-        month = cal.start.slice(0, 7) + "-01";
+        month = (cal.start || today).slice(0, 7) + "-01";
         calendar();
         break;
       case "month":
@@ -600,11 +680,14 @@
         calendar();
         break;
       case "day":
-        if (cal.end || v <= cal.start) {
+        if (!cal.start || cal.end || v <= cal.start) {
           cal.start = v;
           cal.end = "";
         } else cal.end = v;
         calendar();
+        break;
+      case "clearDates":
+        updateSearch({ start: "", end: "" });
         break;
       case "saveDates":
         updateSearch(cal);
@@ -633,6 +716,7 @@
           state.f.max = "";
         } else if (Array.isArray(state.f[k])) state.f[k].splice(+i, 1);
         else state.f[k] = defaults()[k];
+        if (k === "landmark") state.f.walk = 0;
         catalog();
         remember();
         track("filter_apply");
@@ -667,7 +751,8 @@
       case "all":
         go("catalog", {
           f: defaults(),
-          q: { ...state.q, area: "", guests: 2 },
+          q: emptyQuery(),
+          sort: "default",
         });
         track("filter_reset");
         break;

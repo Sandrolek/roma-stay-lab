@@ -197,20 +197,34 @@ button.primary:hover:not(:disabled) {
   background:
     linear-gradient(
       90deg,
-      rgba(24, 22, 18, 0.59),
-      rgba(28, 21, 14, 0.18) 49%,
-      transparent 90%
+      #1d1814de 0%,
+      #21180ec9 42%,
+      #251b1155 75%,
+      #23160915
     ),
     url("img/roma.jpg") 50% 46% / cover;
 }
 .banner .wrap {
   position: relative;
-  padding: 50px 0 91px;
+  padding: 32px 0 78px;
 }
-.banner h1 {
+.goal {
   color: white;
-  font-size: clamp(54px, 5.2vw, 81px);
-  text-shadow: 0 2px 12px #29120d30;
+  width: min(670px, 62%);
+  text-shadow: 0 1px 5px #1c110b55;
+}
+.goal .kicker {
+  color: #ffdab1;
+}
+.goal h1 {
+  margin: 6px 0 14px;
+  font-size: clamp(44px, 4vw, 60px);
+}
+.goal p {
+  margin: 6px 0 0;
+  font-size: 17px;
+  line-height: 1.48;
+  text-wrap: pretty;
 }
 .search {
   position: absolute;
@@ -781,6 +795,15 @@ dialog::backdrop {
     padding: 19px;
   }
 }
+@media (min-width: 741px) and (max-width: 1000px) {
+  .goal {
+    width: 80%;
+  }
+  .banner {
+    background-color: #25180777;
+    background-blend-mode: normal, multiply;
+  }
+}
 @media (max-width: 910px) {
   .field {
     font-size: 14px;
@@ -855,10 +878,18 @@ dialog::backdrop {
     font-size: 10px;
   }
   .banner .wrap {
-    padding: 28px 0 96px;
+    padding: 23px 0 112px;
   }
-  .banner h1 {
-    font-size: 43px;
+  .goal {
+    width: 100%;
+  }
+  .goal h1 {
+    font-size: 38px;
+    margin: 4px 0 10px;
+  }
+  .goal p {
+    font-size: 15px;
+    line-height: 1.43;
   }
   .search {
     display: grid;
@@ -1053,6 +1084,8 @@ dialog::backdrop {
 }
 @media (max-width: 740px) {
   .banner {
+    background-color: #211609a1;
+    background-blend-mode: normal, multiply;
     background-position: 50% 53%;
   }
   .start {

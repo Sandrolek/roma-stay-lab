@@ -112,9 +112,9 @@
     ["base", "flex"].includes(t.rate);
   let favs = [].concat(load("favs")).filter(home),
     trips = [].concat(load("trips")).filter(validTrip);
-  const brief = `<p>Вы едете вдвоём в Рим <b>с 8 по 14 марта 2027 года</b>. Подберите и подтвердите жильё целиком с кухней. До Колизея должно быть не больше 10 минут пешком.</p><p>На все шесть ночей у вас <b>700 €</b> с учётом сборов. Планы могут измениться, поэтому нужна бесплатная отмена как минимум по 5 марта включительно.</p>`;
+  const brief = `<p>Вы едете вдвоём в Рим <b>с 8 по 14 марта 2027 года</b>. Выберите и подтвердите жильё целиком с кухней. До Колизея должно быть не больше 10 минут пешком.</p><p>На шесть ночей у вас <b>700 €</b> с учётом сборов. Планы могут измениться, поэтому нужна бесплатная отмена как минимум по 5 марта включительно.</p>`;
   function invitation() {
-    stage.innerHTML = `<div class="wrap welcome"><section><div class="kicker">Италия &nbsp; / &nbsp; Рим</div><h1>Планы на поездку</h1>${brief}
+    stage.innerHTML = `<div class="wrap welcome"><section><div class="kicker">Задание</div><h1>Жильё в Риме</h1>${brief}
  <div class="consent"><details><summary>Разрешить статистические cookie? ${svg("Info", 16)}</summary><p>Если разрешите, Яндекс.Метрика зафиксирует визит и действия на сайте без записи экрана. Отказ не ограничит поиск.</p></details>
  </div>
  <div class="start">${btn("yes", "Разрешить и начать", "primary")}${btn("no", "Начать без них", "primary")}</div></section><img src="roma.svg" alt=""></div>`;
@@ -126,7 +126,7 @@
           ["catalog", "Search", "Поиск"],
           ["favorites", "Heart", "Избранное"],
           ["trips", "BriefcaseBusiness", "Поездки"],
-          ...(invited ? [["brief", "NotebookPen", "Задание"]] : []),
+          ["brief", "NotebookPen", "Задание"],
         ]
           .map(([act, ic, text]) =>
             btn(
@@ -152,7 +152,8 @@
   };
   function search() {
     const q = state.q;
-    return `<section class="banner"><div class="wrap"><h1>Жильё в Риме</h1>
+    return `<section class="banner"><div class="wrap">
+ <div class="goal"><div class="kicker">Задание</div><h1>Жильё в Риме</h1>${brief}</div>
  <div class="search">
  ${[
    ["area", "MapPin", "Район", q.area || "Весь Рим"],
@@ -551,7 +552,7 @@
         track("catalog_open");
         break;
       case "brief":
-        show("Планы на поездку", brief + btn("close", "К поездке", "primary"));
+        show("Задание", brief + btn("close", "К поездке", "primary"));
         break;
       case "about":
         show(

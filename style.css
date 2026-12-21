@@ -769,6 +769,8 @@ dialog::backdrop {
   color: white;
   white-space: pre-wrap;
   max-height: 29vh;
+  max-width: min(440px, 94vw);
+  overflow-wrap: anywhere;
   overflow: auto;
   pointer-events: none;
   border-radius: 8px;
